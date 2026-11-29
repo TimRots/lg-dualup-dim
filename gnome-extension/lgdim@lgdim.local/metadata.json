@@ -1,0 +1,7 @@
+{
+  "uuid": "lgdim@lgdim.local",
+  "name": "LG Monitor Dimmer",
+  "description": "Top-bar slider and modes for lgdim: dims an LG monitor over DDC/CI, below its own OSD minimum. Needs the lgdim CLI in PATH or ~/.local/bin.",
+  "shell-version": ["51"],
+  "version-name": "1.0"
+}

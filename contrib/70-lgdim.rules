@@ -1,0 +1,5 @@
+# Give the logged-in user access to the LG "Monitor Controls" USB HID device
+# (DDC/CI bridge) so lgdim runs without root. Install:
+#   sudo cp contrib/70-lgdim.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="043e", ATTRS{idProduct}=="9a39", TAG+="uaccess"

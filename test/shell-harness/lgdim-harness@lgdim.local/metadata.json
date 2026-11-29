@@ -1,0 +1,6 @@
+{
+  "uuid": "lgdim-harness@lgdim.local",
+  "name": "lgdim render harness (test only)",
+  "description": "Opens the LG Monitor Dimmer menu in scripted states and screenshots it. Headless test sessions only.",
+  "shell-version": ["51"]
+}
