@@ -39,21 +39,29 @@ async function shotArea(x, y, w, h, name) {
     stream.close(null);
 }
 
-async function shot(actor, name, pad = 16) {
+// fromTop extends the crop up to y=0, so menu shots include the whole top bar.
+async function shot(actor, name, pad = 16, fromTop = false) {
     const [x, y] = actor.get_transformed_position();
     const [w, h] = actor.get_transformed_size();
     const file = Gio.File.new_for_path(`${OUT}/${name}.png`);
     const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
     const shooter = new Shell.Screenshot();
     const sx = Math.max(0, Math.floor(x - pad));
-    const sy = Math.max(0, Math.floor(y - pad));
-    await shooter.screenshot_area(sx, sy, Math.ceil(w + 2 * pad), Math.ceil(h + 2 * pad), stream);
+    const sy = fromTop ? 0 : Math.max(0, Math.floor(y - pad));
+    // Clamp to the stage: anything past its edge comes out blank.
+    const ex = Math.min(global.stage.width, Math.ceil(x + w + pad));
+    const ey = Math.min(global.stage.height, Math.ceil(y + h + pad));
+    await shooter.screenshot_area(sx, sy, ex - sx, ey - sy, stream);
     stream.close(null);
     log(`harness: wrote ${name}.png (${Math.round(w)}x${Math.round(h)})`);
 }
 
 export default class Harness extends Extension {
     enable() {
+        // The sandbox starts with default settings, so Shell would open its first-run
+        // welcome dialog, whose lightbox dims the top bar and wallpaper in every shot.
+        new Gio.Settings({schema_id: 'org.gnome.shell'})
+            .set_string('welcome-dialog-last-shown-version', '999');
         if (Main.layoutManager._startingUp)
             Main.layoutManager.connect('startup-complete', () => this._run());
         else
@@ -90,7 +98,10 @@ export default class Harness extends Extension {
                     iface.set_string('color-scheme', 'prefer-light');
                     writeState(state(20, 'Night', true));
                 }],
-                ['light-65-reading', () => writeState(state(65, 'Reading'))],
+                ['light-65-reading', () => {
+                    iface.set_string('color-scheme', 'prefer-light');
+                    writeState(state(65, 'Reading'));
+                }],
                 ['dark-scale125-35', () => {
                     iface.set_string('color-scheme', 'prefer-dark');
                     iface.set_double('text-scaling-factor', 1.25);
@@ -108,11 +119,13 @@ export default class Harness extends Extension {
                 await sleep(900); // theme reload after style changes
                 ind.menu.open(false);
                 await sleep(900); // menu refresh runs the fake lgdim
+                ind.menu.actor.grab_key_focus(); // no stray row highlight on the first open
+                await sleep(300); // let the highlight fade out
                 if (after) {
                     after(ind);
                     await sleep(scenario[3] ?? 400);
                 }
-                await shot(ind.menu.actor, name);
+                await shot(ind.menu.actor, name, 16, true);
                 if (name === 'dark-20-night-soft')
                     await shot(Main.panel, 'panel-20', 0);
                 ind.menu.close(false);

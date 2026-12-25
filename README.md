@@ -8,11 +8,40 @@ room. `lgdim` talks DDC/CI to the monitor over its USB-C control channel and kee
 dimming below that floor by lowering the monitor's own RGB gains. An optional software
 dim through GNOME's gamma table goes darker still.
 
-<p align="center">
-  <img src="assets/dark-80-backlight.png" width="260" alt="Menu at level 80: amber numeral, slider above the OSD-minimum notch">
-  <img src="assets/dark-20-night-soft.png" width="260" alt="Menu at level 20: indigo numeral, slider below the notch, Night mode selected, extra software dim on">
-  <img src="assets/light-65-reading.png" width="260" alt="Light theme at level 65 with the Reading mode selected">
-</p>
+<table align="center">
+  <tr>
+    <td><img src="assets/dark-80-backlight.png" width="260" alt="GNOME top bar with a sun icon and the open menu at level 80: amber numeral, slider above the OSD-minimum notch"></td>
+    <td><img src="assets/dark-20-night-soft.png" width="260" alt="GNOME top bar with a moon icon and the open menu at level 20: indigo numeral, slider below the OSD-minimum notch, Night mode selected, extra software dim on"></td>
+    <td><img src="assets/light-65-reading.png" width="260" alt="Light theme: the open menu at level 65 with the Reading mode selected"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Before:</b> level 80, normal backlight range</td>
+    <td align="center"><b>After:</b> level 20, below the OSD minimum</td>
+    <td align="center">Light theme, Reading mode</td>
+  </tr>
+</table>
+
+The same from a terminal, on a real 28MQ780 (serial redacted):
+
+```console
+$ lgdim level
+34  backlight   0/100 + gain  70% (below OSD minimum)
+
+$ lgdim info
+monitor    DP-1 "LG SDQHD" serial XXXXXXXXXXXX product 0x5BF6
+transport  hid:/dev/hidraw3
+mccs       0xDF 2.01 (raw 0x0201)
+firmware   0xC9 3.03 (raw 0x0303)
+brightness 0x10 0 / 100
+contrast   0x12 32 / 100
+preset     0x14 11 / 65535
+mode       0x15 11 / 255
+red        0x16 35 / 100
+green      0x18 35 / 100
+blue       0x1A 35 / 100
+```
+
+<sub>Menu images are `make render` output. Screenshots can't show the dimming itself: it happens inside the monitor.</sub>
 
 ## TL;DR
 
