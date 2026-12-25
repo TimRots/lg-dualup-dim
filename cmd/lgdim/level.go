@@ -32,6 +32,7 @@ func levelToHW(l float64) hwLevel {
 	return hwLevel{GainPercent: minGainPercent + l/levelFloor*(100-minGainPercent)}
 }
 
+// hwToLevel goes by the gain when h is off the scale (see offScale).
 func hwToLevel(h hwLevel) float64 {
 	if h.GainPercent < 100 {
 		return max(0, (h.GainPercent-minGainPercent)/(100-minGainPercent)*levelFloor)
@@ -168,6 +169,7 @@ func cmdState(args []string) error {
 		return errors.New("usage: state [--json]")
 	}
 	var s stateJSON
+	var offScale bool
 	err := withDisplay(func(m monitor.Monitor, d *ddc.Display) error {
 		h, err := currentLevel(m, d)
 		if err != nil {
@@ -177,12 +179,13 @@ func cmdState(args []string) error {
 		s.Level = math.Round(hwToLevel(h)*10) / 10
 		s.Backlight, s.GainPercent = h.Backlight, math.Round(h.GainPercent*10)/10
 		s.Description = h.String()
+		offScale = h.offScale()
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	if ms, err := loadModes(); err == nil {
+	if ms, err := loadModes(); err == nil && !offScale {
 		for _, m := range ms {
 			if math.Abs(m.Level-s.Level) < 1 {
 				s.Mode = m.Name

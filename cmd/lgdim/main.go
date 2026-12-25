@@ -54,8 +54,12 @@ Dimming:
   state [--json]             level, mode and software-dim state (used by the GNOME extension)
   reset                      restore the saved monitor baseline and clear the software dim
   gain <1..100>              raw R/G/B gain, for experiments
+Other:
+  version                    print the lgdim version
 
 Codes: hex (0x12) or a name: brightness contrast red green blue sharpness preset mode
+
+Exit status: 0 ok, 1 error, 2 no command given, 3 no LG monitor connected
 
 Flags:
 `
@@ -90,6 +94,10 @@ func parseCode(s string) (byte, error) {
 	return byte(v), nil
 }
 
+// exitNoMonitor lets callers tell "nothing connected" from a real failure. The
+// GNOME extension hides its icon on it (EXIT_NO_MONITOR in extension.js).
+const exitNoMonitor = 3
+
 func main() {
 	flag.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
@@ -102,13 +110,16 @@ func main() {
 	}
 	if err := run(flag.Arg(0), flag.Args()[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "lgdim:", err)
+		if errors.Is(err, monitor.ErrNoMonitor) {
+			os.Exit(exitNoMonitor)
+		}
 		os.Exit(1)
 	}
 }
 
 func run(cmd string, args []string) error {
 	switch cmd {
-	case "list", "gamma", "status", "modes":
+	case "list", "gamma", "status", "modes", "version":
 		// No DDC/CI traffic; no lock needed.
 	default:
 		unlock, err := lockMonitor()
@@ -185,6 +196,9 @@ func run(cmd string, args []string) error {
 		return cmdMode(args)
 	case "state":
 		return cmdState(args)
+	case "version":
+		fmt.Println("lgdim", versionString())
+		return nil
 	default:
 		flag.Usage()
 		return fmt.Errorf("unknown command %q", cmd)

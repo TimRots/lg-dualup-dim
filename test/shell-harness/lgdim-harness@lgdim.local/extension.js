@@ -85,7 +85,9 @@ export default class Harness extends Extension {
                 ['dark-50-normal', () => writeState(state(50, 'Normal'))],
                 ['dark-20-night-soft', () => writeState(state(20, 'Night', true))],
                 ['dark-8-darkroom', () => writeState(state(8, 'Dark room'))],
-                ['dark-error', () => writeState({error: 'no LG monitor found (no connected DRM connector with an LG EDID)'})],
+                ['dark-error', () => writeState({error: 'open /dev/hidraw3: permission denied'})],
+                // Brightness raised in the monitor's own menu while dimmed.
+                ['dark-off-scale', () => writeState(state(34, '', false, {backlight: 40, gain_percent: 70}))],
                 ['dark-busy-35', () => writeState(state(50, 'Normal', false, {delay: 2})),
                     m => m._userLevel(35, {immediate: true})],
                 ['dark-action-error', () => writeState(state(50, 'Normal', false,
@@ -145,6 +147,39 @@ export default class Harness extends Extension {
                 ind.vfunc_scroll_event(up);
                 await sleep(1200);
                 await shot(Main.panel, 'panel-after-scroll', 0);
+            }
+
+            // Unplug, replug with a control device that is late, and check the icon.
+            if (!ONLY || ONLY.split(',').includes('reconnect')) {
+                const expect = (visible, what) => {
+                    if (ind.visible !== visible)
+                        throw new Error(`reconnect: icon visible=${ind.visible} ${what}`);
+                    log(`harness: reconnect ok, icon visible=${visible} ${what}`);
+                };
+                writeState(state(20, 'Night'));
+                ind.menu.open(false);
+                await sleep(900);
+                expect(true, 'with a monitor');
+                writeState({no_monitor: true});
+                Main.layoutManager.emit('monitors-changed');
+                await sleep(3000);
+                expect(false, 'after unplugging');
+                if (ind.menu.isOpen)
+                    throw new Error('reconnect: menu still open without a monitor');
+                await shot(Main.panel, 'panel-no-monitor', 0);
+                writeState({error: 'open /dev/hidraw3: no such file or directory'});
+                Main.layoutManager.emit('monitors-changed');
+                await sleep(3000);
+                expect(false, 'while the first read still fails');
+                writeState(state(20, 'Night'));
+                await sleep(2500);
+                expect(true, 'after the retry');
+                await shot(Main.panel, 'panel-reconnected', 0);
+                writeState({error: 'open /dev/hidraw3: permission denied'});
+                Main.layoutManager.emit('monitors-changed');
+                await sleep(10000);
+                expect(true, 'with a lasting error');
+                await shot(Main.panel, 'panel-lasting-error', 0);
             }
 
             // Reference capture: Shell's own Quick Settings, for side-by-side comparison.

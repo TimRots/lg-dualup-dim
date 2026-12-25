@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"errors"
+	"testing"
+
+	"github.com/TimRots/lg-dualup-dim/internal/monitor"
+)
 
 func TestScaleGains(t *testing.T) {
 	if got := scaleGains([3]uint16{50, 50, 50}, 30); got != [3]uint16{15, 15, 15} {
@@ -60,6 +65,32 @@ func TestDefaultModesInRange(t *testing.T) {
 	for _, m := range defaultModes {
 		if m.Level < 0 || m.Level > 100 || m.Name == "" {
 			t.Errorf("bad default mode %+v", m)
+		}
+	}
+}
+
+func TestLevelDescription(t *testing.T) {
+	cases := []struct {
+		l        hwLevel
+		want     string
+		offScale bool
+	}{
+		{hwLevel{Backlight: 60, GainPercent: 100}, "backlight  60/100", false},
+		{hwLevel{Backlight: 0, GainPercent: 42}, "backlight   0/100 + gain  42% (below OSD minimum)", false},
+		// Brightness raised in the OSD while dimmed.
+		{hwLevel{Backlight: 40, GainPercent: 70}, "backlight  40/100 + gain  70%", true},
+	}
+	for _, c := range cases {
+		if got := c.l.String(); got != c.want || c.l.offScale() != c.offScale {
+			t.Errorf("%+v = %q offScale=%v, want %q %v", c.l, got, c.l.offScale(), c.want, c.offScale)
+		}
+	}
+}
+
+func TestSelectWithoutMonitors(t *testing.T) {
+	for _, sel := range []string{"", "DP-1"} {
+		if _, err := monitor.Select(nil, sel); !errors.Is(err, monitor.ErrNoMonitor) {
+			t.Errorf("Select(nil, %q) = %v, want ErrNoMonitor", sel, err)
 		}
 	}
 }

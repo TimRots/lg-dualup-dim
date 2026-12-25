@@ -27,7 +27,7 @@ func mutterTarget() (*mutter.Client, mutter.Target, error) {
 
 func cmdGamma(args []string) error {
 	if len(args) != 0 {
-		return errors.New("gamma takes no arguments; use \"dim\" to change the LUT")
+		return errors.New("gamma takes no arguments; use \"soft\" to change the LUT")
 	}
 	c, t, err := mutterTarget()
 	if err != nil {

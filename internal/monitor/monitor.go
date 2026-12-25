@@ -6,6 +6,7 @@ package monitor
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -124,18 +125,20 @@ func Find() ([]Monitor, error) {
 	return out, nil
 }
 
+// ErrNoMonitor means that no LG monitor is connected at all.
+var ErrNoMonitor = errors.New("no LG monitor found (no connected DRM connector with an LG EDID)")
+
 // Select picks the monitor whose serial or connector matches sel, or the only
 // monitor when sel is empty.
 func Select(ms []Monitor, sel string) (Monitor, error) {
+	if len(ms) == 0 {
+		return Monitor{}, ErrNoMonitor
+	}
 	if sel == "" {
-		switch len(ms) {
-		case 0:
-			return Monitor{}, fmt.Errorf("no LG monitor found (no connected DRM connector with an LG EDID)")
-		case 1:
-			return ms[0], nil
-		default:
+		if len(ms) > 1 {
 			return Monitor{}, fmt.Errorf("%d LG monitors found; pick one with -monitor <serial|connector>", len(ms))
 		}
+		return ms[0], nil
 	}
 	for _, m := range ms {
 		if m.Serial == sel || m.Connector == sel {

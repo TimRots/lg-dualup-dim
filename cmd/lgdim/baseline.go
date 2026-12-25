@@ -64,13 +64,11 @@ func ensureBaseline(m monitor.Monitor, d *ddc.Display) error {
 		b.Values[fmt.Sprintf("0x%02X", c)] = v.Cur
 	}
 	p, _ := baselinePath(m.Serial)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
-	}
 	raw, _ := json.MarshalIndent(b, "", "  ")
-	if err := os.WriteFile(p, append(raw, '\n'), 0o644); err != nil {
+	if err := writeFileAtomic(p, append(raw, '\n')); err != nil {
 		return err
 	}
-	fmt.Printf("saved baseline to %s\n", p)
+	// Not stdout: "state --json" can be the command that gets here first.
+	fmt.Fprintf(os.Stderr, "saved baseline to %s\n", p)
 	return nil
 }

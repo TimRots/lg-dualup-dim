@@ -18,6 +18,8 @@ args = sys.argv[1:]
 if args[:1] == ["modes"]:
     print(json.dumps(MODES)); sys.exit(0)
 s = load()
+if s.get("no_monitor"):
+    print("lgdim: no LG monitor found (no connected DRM connector with an LG EDID)", file=sys.stderr); sys.exit(3)
 if s.get("error"):
     print("lgdim: " + s["error"], file=sys.stderr); sys.exit(1)
 if args[:1] == ["state"]:

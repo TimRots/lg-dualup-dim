@@ -112,8 +112,16 @@ func (l hwLevel) String() string {
 	if l.GainPercent >= 100 {
 		return fmt.Sprintf("backlight %3d/100", l.Backlight)
 	}
-	return fmt.Sprintf("backlight   0/100 + gain %3.0f%% (below OSD minimum)", l.GainPercent)
+	s := fmt.Sprintf("backlight %3d/100 + gain %3.0f%%", l.Backlight, l.GainPercent)
+	if l.Backlight == 0 {
+		s += " (below OSD minimum)"
+	}
+	return s
 }
+
+// offScale reports a state lgdim never sets itself: gain lowered while the
+// backlight is on, for example after raising the brightness in the OSD.
+func (l hwLevel) offScale() bool { return l.GainPercent < 100 && l.Backlight > 0 }
 
 // applyLevel moves the monitor to l. The backlight goes to 0 before the gain
 // is lowered, and the gain goes back to baseline before the backlight rises.

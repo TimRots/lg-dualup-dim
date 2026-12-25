@@ -85,8 +85,8 @@ const writeRounds = 4
 // SetVCPsVerified writes all features back-to-back, waits settle, reads each
 // back, and re-sends only the ones that did not take. On the 28MQ780 a Set
 // VCP is sometimes silently dropped, and for ~300 ms after a write the
-// bridge answers reads with garbage (docs step 14), so a single write plus a
-// single read-back is not reliable.
+// bridge answers reads with garbage (see "How it got there" in README.md), so
+// a single write plus a single read-back is not reliable.
 func (d *Display) SetVCPsVerified(settle time.Duration, ws ...Write) error {
 	pending := ws
 	for round := 0; round < writeRounds && len(pending) > 0; round++ {

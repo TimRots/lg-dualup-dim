@@ -17,8 +17,8 @@ import (
 // Software dimming through Mutter's gamma LUT. Opt-in and one-shot: Mutter
 // replaces the LUT whenever Night Light changes temperature, on hotplug,
 // mode change and resume, which undoes this dim. Re-applying in a loop was
-// tried and makes the screen flash during every Night Light fade (docs
-// step 13), so there is no watcher.
+// tried and makes the screen flash during every Night Light fade (see "How it
+// got there" in README.md), so there is no watcher.
 
 // displayGamma turns a requested luminance fraction into a signal-space LUT
 // scale: luminance ~ signal^2.2, so scaling the signal by s scales every
@@ -81,18 +81,11 @@ func saveState(st softState) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
-	}
 	raw, err := json.Marshal(st)
 	if err != nil {
 		return err
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return writeFileAtomic(p, raw)
 }
 
 // applySoftware makes the CRTC LUT equal Base*scale(st.Percent). If the

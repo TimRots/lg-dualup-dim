@@ -24,6 +24,12 @@ const MIN_GAIN = 4;
 const SOFT_PERCENT = 50;
 const APPLY_DEBOUNCE_MS = 250;
 const SCROLL_STEP = 5;
+// lgdim's exit status when no LG monitor is connected (cmd/lgdim/main.go).
+const EXIT_NO_MONITOR = 3;
+// After a display change, wait before reading: the monitor's USB control device
+// can show up later than its picture, so a failed read is also retried.
+const RECONNECT_DELAY_MS = 2000;
+const RECONNECT_RETRIES = 3;
 
 const ICON_BACKLIGHT = 'display-brightness-symbolic';
 const ICON_DIGITAL = 'weather-clear-night-symbolic';
@@ -61,7 +67,14 @@ function findLgdim() {
     return GLib.file_test(local, GLib.FileTest.IS_EXECUTABLE) ? local : null;
 }
 
-// Runs lgdim and resolves with stdout; rejects with lgdim's own message.
+// Backlight on while the gain is lowered: lgdim never sets this itself, but
+// raising the brightness in the monitor's own menu does.
+function isOffScale(state) {
+    return state?.backlight > 0 && state?.gain_percent < 100;
+}
+
+// Runs lgdim and resolves with stdout; rejects with lgdim's own message and,
+// if it ran, its exitStatus.
 function runLgdim(bin, args, cancellable) {
     return new Promise((resolve, reject) => {
         let proc;
@@ -75,10 +88,14 @@ function runLgdim(bin, args, cancellable) {
         proc.communicate_utf8_async(null, cancellable, (p, res) => {
             try {
                 const [, stdout, stderr] = p.communicate_utf8_finish(res);
-                if (p.get_successful())
+                if (p.get_successful()) {
                     resolve(stdout);
-                else
-                    reject(new Error((stderr || stdout || 'lgdim failed').trim().replace(/^lgdim: /, '')));
+                    return;
+                }
+                const error = new Error((stderr || stdout || 'lgdim failed').trim().replace(/^lgdim: /, ''));
+                if (p.get_if_exited())
+                    error.exitStatus = p.get_exit_status();
+                reject(error);
             } catch (e) {
                 reject(e);
             }
@@ -162,6 +179,8 @@ class DimIndicator extends PanelMenu.Button {
         this._pendingLevel = null;
         this._levelQueued = false;
         this._debounceId = 0;
+        this._reconnectId = 0;     // timer for the next read after a display change
+        this._retries = 0;         // failed reads still to be retried quietly
         this._dragging = false;
         this._syncingSlider = false;
         this._chips = [];
@@ -180,6 +199,7 @@ class DimIndicator extends PanelMenu.Button {
 
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open) {
+                this._retries = 0; // someone is looking: show an error right away
                 this._refresh();
             } else if (this._actionError) {
                 this._actionError = null; // seen; do not show it again next time
@@ -193,6 +213,12 @@ class DimIndicator extends PanelMenu.Button {
             return;
         }
         this._render();
+        // Hidden until the first read says whether there is a monitor to control.
+        this.visible = false;
+        this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => {
+            this._retries = RECONNECT_RETRIES;
+            this._refreshLater();
+        });
         this._loadModes().then(() => this._refresh());
     }
 
@@ -330,6 +356,12 @@ class DimIndicator extends PanelMenu.Button {
 
     // ---- rendering ----------------------------------------------------------
 
+    _statusText(level) {
+        if (this._pendingLevel === null && isOffScale(this._state))
+            return `Backlight ${this._state.backlight}% · gain ${Math.round(this._state.gain_percent)}%`;
+        return levelText(level);
+    }
+
     // Level shown while the user is changing it, before lgdim confirms.
     _shownLevel() {
         if (this._pendingLevel !== null)
@@ -366,13 +398,14 @@ class DimIndicator extends PanelMenu.Button {
             this._status.style_class = 'lgdim-status';
             // The status reserves two lines in CSS, so this never re-wraps the header.
             const busy = this._busy > 0 || this._debounceId;
-            this._status.text = busy ? `${levelText(level)}\nApplying…` : levelText(level);
+            this._status.text = busy ? `${this._statusText(level)}\nApplying…` : this._statusText(level);
         } else {
             this._status.style_class = 'lgdim-status';
             this._status.text = 'Reading monitor…';
         }
 
-        const active = known ? this._modes.find(m => Math.abs(m.level - level) < 1)?.name : null;
+        const onScale = this._pendingLevel !== null || !isOffScale(this._state);
+        const active = known && onScale ? this._modes.find(m => Math.abs(m.level - level) < 1)?.name : null;
         for (const {chip, icon, mode} of this._chips) {
             const on = mode.name === active;
             chip.checked = on;
@@ -417,6 +450,16 @@ class DimIndicator extends PanelMenu.Button {
         this._render();
     }
 
+    _refreshLater() {
+        if (this._reconnectId)
+            GLib.Source.remove(this._reconnectId);
+        this._reconnectId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RECONNECT_DELAY_MS, () => {
+            this._reconnectId = 0;
+            this._refresh();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     async _refresh() {
         if (!this._bin || this._busy || this._debounceId || this._dragging)
             return;
@@ -430,11 +473,33 @@ class DimIndicator extends PanelMenu.Button {
                 throw new Error('lgdim state returned unexpected output. Update lgdim.');
             this._state = s;
             this._stateError = null;
+            this._retries = 0;
         } catch (e) {
             if (this._cancellable.is_cancelled())
                 return;
+            if (e.exitStatus === EXIT_NO_MONITOR) {
+                this._hideWithoutMonitor();
+                return;
+            }
+            if (this._retries > 0) {
+                this._retries--;
+                this._refreshLater();
+                return;
+            }
             this._stateError = `Cannot read the monitor. ${e.message}`;
         }
+        this.visible = true;
+        this._render();
+    }
+
+    // Nothing to control. 'monitors-changed' brings the icon back.
+    _hideWithoutMonitor() {
+        this.menu.close();
+        this.visible = false;
+        this._state = null;
+        this._stateError = null;
+        this._actionError = null;
+        this._pendingLevel = null;
         this._render();
     }
 
@@ -531,6 +596,14 @@ class DimIndicator extends PanelMenu.Button {
         if (this._debounceId) {
             GLib.Source.remove(this._debounceId);
             this._debounceId = 0;
+        }
+        if (this._reconnectId) {
+            GLib.Source.remove(this._reconnectId);
+            this._reconnectId = 0;
+        }
+        if (this._monitorsChangedId) {
+            Main.layoutManager.disconnect(this._monitorsChangedId);
+            this._monitorsChangedId = 0;
         }
         super.destroy();
     }
