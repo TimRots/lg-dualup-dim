@@ -10,9 +10,9 @@ dim through GNOME's gamma table goes darker still.
 
 <table align="center">
   <tr>
-    <td><img src="assets/dark-80-backlight.png" width="260" alt="GNOME top bar with a sun icon and the open menu at level 80: amber numeral, slider above the OSD-minimum notch"></td>
-    <td><img src="assets/dark-20-night-soft.png" width="260" alt="GNOME top bar with a moon icon and the open menu at level 20: indigo numeral, slider below the OSD-minimum notch, Night mode selected, extra software dim on"></td>
-    <td><img src="assets/light-65-reading.png" width="260" alt="Light theme: the open menu at level 65 with the Reading mode selected"></td>
+    <td><img src="assets/dark-80-backlight.png" width="240" alt="GNOME top bar with a sun icon and the open menu at level 80: amber numeral, slider above the OSD-minimum notch"></td>
+    <td><img src="assets/dark-20-night-soft.png" width="240" alt="GNOME top bar with a moon icon and the open menu at level 20: indigo numeral, slider below the OSD-minimum notch, Night mode selected, extra software dim on"></td>
+    <td><img src="assets/light-65-reading.png" width="240" alt="Light theme: the open menu at level 65 with the Reading mode selected"></td>
   </tr>
   <tr>
     <td align="center"><b>Before:</b> level 80, normal backlight range</td>
