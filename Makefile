@@ -3,6 +3,7 @@
 #   make install        build and install the CLI and the GNOME extension for this user
 #   make test           Go unit tests
 #   make render         render the menu in a sandboxed headless GNOME Shell (fake lgdim)
+#   make dist           release files in dist/ (needs a clean, tagged checkout)
 #   make stylesheets    regenerate stylesheet*.css from gnome-extension/tools/gen-stylesheets.py
 #   sudo make udev      let the logged-in user open the monitor's HID bridge (needed on most systems)
 
@@ -13,7 +14,7 @@ EXTSRC  := gnome-extension/$(UUID)
 EXTDIR  ?= $(HOME)/.local/share/gnome-shell/extensions/$(UUID)
 EXTFILES := metadata.json extension.js stylesheet.css stylesheet-dark.css stylesheet-light.css
 
-.PHONY: all build test install install-cli install-extension uninstall stylesheets render udev
+.PHONY: all build test install install-cli install-extension uninstall stylesheets render dist udev
 
 all: build
 
@@ -49,6 +50,9 @@ stylesheets:
 
 render:
 	test/shell-harness/run.sh /tmp/lgdim-harness/out
+
+dist:
+	scripts/dist.sh
 
 udev:
 	install -Dm644 contrib/70-lgdim.rules /etc/udev/rules.d/70-lgdim.rules
