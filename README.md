@@ -15,9 +15,9 @@ dim through GNOME's gamma table goes darker still.
     <td><img src="assets/light-65-reading.png" width="240" alt="Light theme: the open menu at level 65 with the Reading mode selected"></td>
   </tr>
   <tr>
-    <td align="center"><b>Before:</b> level 80, normal backlight range</td>
-    <td align="center"><b>After:</b> level 20, below the OSD minimum</td>
-    <td align="center">Light theme, Reading mode</td>
+    <td align="center"><b>Before:</b> level 80<br>normal backlight range</td>
+    <td align="center"><b>After:</b> level 20<br>below the OSD minimum</td>
+    <td align="center">Light theme<br>Reading mode</td>
   </tr>
 </table>
 
