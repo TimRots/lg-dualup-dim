@@ -55,6 +55,8 @@ Log out and back in (GNOME on Wayland only picks up new extensions at login). Th
 click the sun icon in the top bar and drag the slider past the **OSD minimum** notch.
 `lgdim reset` puts everything back.
 
+No Go toolchain? Use the [prebuilt files](#prebuilt-files-no-go-needed) instead.
+
 ## What it does
 
 One slider, one scale from 0 to 100:
@@ -84,7 +86,7 @@ other computers, and no compositor can undo them.
   HID device, `043e:9a39` "LG Monitor Controls". Untested but expected to work:
   DisplayPort/HDMI plus the USB upstream cable, or `-transport i2c` (DDC over the
   display cable, needs root) when there is no USB link.
-- Linux, and Go 1.26 to build.
+- Linux. Building from source needs Go 1.26; the prebuilt files don't.
 - GNOME Shell 51 for the menu. The CLI's monitor commands don't need GNOME; `soft` and
   `gamma` need Mutter.
 - Access to the HID device. Most distributions only give root access to `/dev/hidraw*`,
@@ -95,6 +97,8 @@ Tested on Fedora 45, kernel 7.3, GNOME Shell / Mutter 51.1 (Wayland) and an Inte
 Other LG monitors that expose the same HID bridge may work, but none has been tested.
 
 ## Install
+
+### From source
 
 ```sh
 make install      # build, install the CLI and the extension for this user
@@ -108,8 +112,32 @@ CLI only:
 go install github.com/TimRots/lg-dualup-dim/cmd/lgdim@latest
 ```
 
+### Prebuilt files (no Go needed)
+
+```sh
+v=v0.1.1 arch=amd64    # or arch=arm64 (cross-compiled, not tested on hardware)
+url=https://github.com/TimRots/lg-dualup-dim/releases/download/$v
+curl -fL --remote-name-all "$url/lgdim_${v}_linux_$arch.tar.gz" \
+  "$url/lgdim_${v}_gnome-extension.zip" "$url/SHA256SUMS"
+sha256sum -c --ignore-missing SHA256SUMS
+tar xzf "lgdim_${v}_linux_$arch.tar.gz"
+
+# the command
+install -Dm755 "lgdim_${v}_linux_$arch/lgdim" ~/.local/bin/lgdim
+# access to the monitor's USB control device
+sudo install -Dm644 "lgdim_${v}_linux_$arch/70-lgdim.rules" /etc/udev/rules.d/70-lgdim.rules
+sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
+# the menu (GNOME Shell 51)
+gnome-extensions install --force "lgdim_${v}_gnome-extension.zip"
+```
+
+Log out and back in, then run `gnome-extensions enable lgdim@lgdim.local`.
+
+### Notes
+
 The extension looks for `lgdim` in `PATH`, then in `~/.local/bin`. If the menu doesn't
 show after logging back in, run `gnome-extensions enable lgdim@lgdim.local`.
+The icon is hidden while no LG monitor is connected.
 
 ## Command line
 
@@ -124,6 +152,7 @@ lgdim soft 50                   # extra software dim (GNOME gamma, one-shot); so
 lgdim -revert-after 20s dim 10  # try a level; it undoes itself unless you press Enter
 lgdim reset                     # restore the saved baseline, clear the software dim
 lgdim status                    # what the GPU applies right now (CTM and gamma LUT)
+lgdim version                   # include this in bug reports
 ```
 
 `lgdim -h` lists everything, including raw `get` / `set` for VCP codes. `set` only
@@ -273,6 +302,7 @@ If you try any of these, please open an issue with what you found.
 ```sh
 make test         # Go unit tests (replies, EDID and capability string captured from a real 28MQ780)
 make render       # menu screenshots from a sandboxed headless GNOME Shell with a fake lgdim
+make dist         # release files in dist/, from a clean and tagged checkout
 make stylesheets  # regenerate the extension CSS from gnome-extension/tools/gen-stylesheets.py
 ```
 
@@ -289,6 +319,7 @@ internal/drm/       read-only KMS reader (CTM, gamma LUT)
 gnome-extension/    GNOME Shell 51 top-bar menu (runs the CLI for every action)
 test/shell-harness/ headless render harness
 contrib/            udev rule
+scripts/            release build
 ```
 
 ## License

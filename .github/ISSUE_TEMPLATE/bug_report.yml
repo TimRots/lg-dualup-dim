@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in lgdim or the GNOME menu does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: monitor
+    attributes:
+      label: Monitor model
+      placeholder: LG DualUp 28MQ780
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How is it connected?
+      options:
+        - USB-C
+        - DisplayPort or HDMI, plus the USB upstream cable
+        - DisplayPort or HDMI only
+        - Other (describe above)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and GNOME Shell version
+      placeholder: Fedora 45, GNOME Shell 51.2, Wayland
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of "lgdim version"
+    validations:
+      required: true
+  - type: textarea
+    id: info
+    attributes:
+      label: Output of "lgdim info"
+      description: "**Remove your monitor's serial number first.** It is on the line that starts with \"monitor\", and this issue is public."
+      render: text
